@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Team Explorer Board</title>
+<style>
+  :root{
+    --bg:#faf9f7; --surface:#ffffff; --text:#2c2c2a; --muted:#5f5e5a; --hint:#888780;
+    --border:rgba(0,0,0,.12); --border2:rgba(0,0,0,.22);
+    --think-bg:#E6F1FB; --think-fg:#0C447C; --think-sub:#185FA5; --think-bd:#85B7EB;
+    --build-bg:#E1F5EE; --build-fg:#085041; --build-sub:#0F6E56; --build-bd:#5DCAA5;
+    --block-bg:#FAEEDA; --block-fg:#633806; --block-sub:#854F0B; --block-bd:#EF9F27;
+    --share-bg:#EEEDFE; --share-fg:#3C3489; --share-sub:#534AB7; --share-bd:#AFA9EC;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#1c1b1a; --surface:#262524; --text:#e8e6e1; --muted:#a8a6a0; --hint:#7f7d77;
+      --border:rgba(255,255,255,.14); --border2:rgba(255,255,255,.26);
+      --think-bg:#042C53; --think-fg:#B5D4F4; --think-sub:#85B7EB; --think-bd:#185FA5;
+      --build-bg:#04342C; --build-fg:#9FE1CB; --build-sub:#5DCAA5; --build-bd:#0F6E56;
+      --block-bg:#412402; --block-fg:#FAC775; --block-sub:#EF9F27; --block-bd:#854F0B;
+      --share-bg:#26215C; --share-fg:#CECBF6; --share-sub:#AFA9EC; --share-bd:#534AB7;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;padding:20px 22px 36px;max-width:1180px;margin:0 auto;}
+  header{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+  h1{font-size:19px;font-weight:600;margin:0}
+  .sub{color:var(--muted);font-size:13px}
+  .btn{font:inherit;font-size:13px;color:var(--text);background:var(--surface);
+    border:1px solid var(--border2);border-radius:8px;padding:5px 11px;cursor:pointer}
+  .btn:hover{border-color:var(--text)}
+  #stats{display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:var(--surface);
+    border:1px solid var(--border);border-radius:10px;padding:11px 15px;font-size:13px;margin:14px 0}
+  #stats .total{font-weight:600;font-size:14px}
+  #stats .updated{margin-left:auto;color:var(--hint);font-size:12px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:1px;margin-right:5px}
+  #filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:16px}
+  #filters select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;
+    border:1px solid var(--border2);background:var(--surface);color:var(--text)}
+  .chip{font-size:12px;padding:4px 11px;border-radius:8px;border:1px solid var(--border);
+    background:var(--surface);color:var(--muted);cursor:pointer}
+  .chip.on{border-color:var(--text);color:var(--text);font-weight:500}
+  #board{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:start}
+  .col-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+  .col-name{font-size:12px;font-weight:600;padding:3px 10px;border-radius:8px}
+  .col-count{font-size:12px;color:var(--hint)}
+  .cards{display:flex;flex-direction:column;gap:9px;min-height:36px}
+  .empty{font-size:12px;color:var(--hint);padding:8px 2px}
+  .card{border-radius:9px;padding:10px 11px}
+  .card .meta{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+  .av{width:21px;height:21px;border-radius:50%;display:inline-flex;align-items:center;
+    justify-content:center;font-size:11px;font-weight:600}
+  .card .date{font-size:11px}
+  .card .title{font-size:13.5px;font-weight:600;line-height:1.38}
+  .card .summary{font-size:12px;margin-top:4px;line-height:1.4}
+  .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:7px;margin:5px 5px 0 0;border:1px solid}
+  .banner{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--block-bd);
+    border-radius:8px;padding:9px 13px;font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  footer{margin-top:22px;padding-top:12px;border-top:1px solid var(--border);
+    font-size:11.5px;color:var(--hint);display:flex;gap:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+  <header>
+    <h1>Team Explorer</h1>
+    <span class="sub">Who's exploring what, and how far along</span>
+    <button class="btn" id="refresh" style="margin-left:auto" title="Reload latest data">&#8635; Refresh</button>
+  </header>
+
+  <div id="banner-slot"></div>
+  <div id="stats"></div>
+  <div id="filters"></div>
+  <div id="board"></div>
+
+  <footer>
+    <span>Data source: Google Sheet (set CONFIG.csvUrl at the top of index.html)</span>
+    <span>Members edit their own row in the Sheet &middot; the board pulls the latest on open</span>
+    <span>AI can add cards from meeting notes (see prompts/card_extractor.md)</span>
+  </footer>
+
+<script>
+/* ============================================================
+   Configuration: paste your Google Sheet "Publish to web -> CSV"
+   link here. Leave it empty to show the built-in sample data
+   below (so there's always something to see on open).
+   Setup steps: docs/sheet_setup.md
+   ============================================================ */
+const CONFIG = {
+  csvUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQvqEo4jnWuexxLswlWsWX_8RDuyv1LgdewEQQlWtlsLfiH3lYgoGEkJvCp1R557npk3fH3dB6Xy1AB/pub?gid=0&single=true&output=csv"   // e.g. https://docs.google.com/spreadsheets/d/e/2PACX-XXXX/pub?gid=0&single=true&output=csv
+};
+
+/* Built-in sample (matches data/cards.sample.csv) — only shown if csvUrl is empty or fails */
+const SAMPLE_CARDS = [
+  {id:"card-001", owner:"Alex",   title:"Rethink the onboarding flow",     status:"thinking", summary:"", tags:["ux"], updated:"2026-06-09"},
+  {id:"card-002", owner:"Sam",    title:"Evaluate a vector DB for search", status:"thinking", summary:"", tags:["search","research"], updated:"2026-06-08"},
+  {id:"card-003", owner:"Jordan", title:"Payment webhook retries",         status:"building", summary:"Idempotency keys done, testing edge cases", tags:["payments","backend"], updated:"2026-06-10"},
+  {id:"card-004", owner:"You",    title:"Team Explorer board",             status:"building", summary:"Google Sheet + read-only board view", tags:["tooling"], updated:"2026-06-11"},
+  {id:"card-005", owner:"Priya",  title:"Mobile dark-mode bug",            status:"blocked",  summary:"Waiting on design tokens — can anyone take a look?", tags:["mobile","ui"], updated:"2026-06-07"},
+  {id:"card-006", owner:"Alex",   title:"API rate-limit docs",             status:"sharing",  summary:"Draft ready, feedback welcome", tags:["docs"], updated:"2026-06-05"},
+  {id:"card-007", owner:"Sam",    title:"CSV import tool",                 status:"sharing",  summary:"Working end to end, try it", tags:["data"], updated:"2026-06-06"}
+];
+
+const STATUS = [
+  {key:"thinking", label:"thinking", v:"think"},
+  {key:"building", label:"building", v:"build"},
+  {key:"blocked",  label:"blocked",  v:"block"},
+  {key:"sharing",  label:"sharing",  v:"share"}
+];
+
+let ALL = [];                 // all cards, after dedup
+let fOwner = "";              // current owner filter
+let fTags = new Set();        // current tag filter (OR)
+
+/* ---- Minimal CSV parser (handles quotes, commas, escaped quotes, newlines) ---- */
+function parseCSV(text){
+  const rows=[]; let row=[], field="", q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){field+='"';i++;} else q=false; }
+      else field+=c;
+    } else {
+      if(c==='"') q=true;
+      else if(c===","){ row.push(field); field=""; }
+      else if(c==="\n"){ row.push(field); rows.push(row); row=[]; field=""; }
+      else if(c==="\r"){ /* skip */ }
+      else field+=c;
+    }
+  }
+  if(field.length||row.length){ row.push(field); rows.push(row); }
+  return rows;
+}
+
+function csvToCards(text){
+  const rows = parseCSV(text).filter(r=>r.some(c=>c.trim()!==""));
+  if(!rows.length) return [];
+  const head = rows[0].map(h=>h.trim().toLowerCase());
+  const idx = name => head.indexOf(name);
+  const cI=idx("id"), oI=idx("owner"), tI=idx("title"), sI=idx("status"),
+        mI=idx("summary"), gI=idx("tags"), uI=idx("updated");
+  return rows.slice(1).map(r=>({
+    id:      cI>-1 ? (r[cI]||"").trim() : "",
+    owner:  (oI>-1 ? r[oI] : "").trim(),
+    title:  (tI>-1 ? r[tI] : "").trim(),
+    status: (sI>-1 ? r[sI] : "").trim().toLowerCase(),
+    summary:(mI>-1 ? r[mI] : "").trim(),
+    tags:   (gI>-1 ? r[gI] : "").split(",").map(s=>s.trim()).filter(Boolean),
+    updated:(uI>-1 ? r[uI] : "").trim()
+  })).filter(c=>c.owner && c.title);
+}
+
+/* ---- Defensive dedup: keep only the newest-updated row per (owner,title) ---- */
+function dedup(cards){
+  const m = new Map();
+  for(const c of cards){
+    const k = c.owner+"||"+c.title;
+    const prev = m.get(k);
+    if(!prev || (c.updated||"") >= (prev.updated||"")) m.set(k, c);
+  }
+  return [...m.values()];
+}
+
+function esc(s){ return (s||"").replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
+
+/* ---- Render ---- */
+function applyAndRender(){
+  const cards = ALL.filter(c=>{
+    if(fOwner && c.owner!==fOwner) return false;
+    if(fTags.size && !c.tags.some(t=>fTags.has(t))) return false;
+    return true;
+  });
+
+  // Stats bar (reflects the currently filtered/visible set)
+  const counts = Object.fromEntries(STATUS.map(s=>[s.key,0]));
+  let lastUpdated = "";
+  for(const c of cards){
+    if(counts[c.status]!==undefined) counts[c.status]++;
+    if((c.updated||"") > lastUpdated) lastUpdated = c.updated;
+  }
+  const stats = document.getElementById("stats");
+  stats.innerHTML =
+    `<span class="total">${cards.length} exploration${cards.length===1?"":"s"} in progress</span>` +
+    STATUS.map(s=>`<span style="color:var(--${s.v}-sub)"><span class="dot" style="background:var(--${s.v}-sub)"></span>${counts[s.key]} ${s.label}</span>`).join("") +
+    `<span class="updated">Updated ${esc(lastUpdated)||"—"}</span>`;
+
+  // Board
+  const board = document.getElementById("board");
+  board.innerHTML = STATUS.map(s=>{
+    const list = cards.filter(c=>c.status===s.key);
+    const cardsHtml = list.length ? list.map(c=>cardHtml(c,s.v)).join("")
+      : `<div class="empty">—</div>`;
+    return `<div>
+      <div class="col-head">
+        <span class="col-name" style="background:var(--${s.v}-bg);color:var(--${s.v}-fg)">${s.label}</span>
+        <span class="col-count">${list.length}</span>
+      </div>
+      <div class="cards">${cardsHtml}</div>
+    </div>`;
+  }).join("");
+}
+
+function cardHtml(c, v){
+  const initial = esc((c.owner||"·").trim().slice(0,1).toUpperCase());
+  const tags = c.tags.map(t=>`<span class="tag" style="background:var(--${v}-bg);color:var(--${v}-sub);border-color:var(--${v}-sub)">${esc(t)}</span>`).join("");
+  const summary = c.summary ? `<div class="summary" style="color:var(--${v}-sub)">${esc(c.summary)}</div>` : "";
+  return `<div class="card" style="background:var(--${v}-bg)">
+    <div class="meta">
+      <span class="av" style="background:var(--${v}-fg);color:var(--${v}-bg)">${initial}</span>
+      <span class="date" style="color:var(--${v}-sub)">${esc(c.updated)}</span>
+    </div>
+    <div class="title" style="color:var(--${v}-fg)">${esc(c.title)}</div>
+    ${summary}${tags}
+  </div>`;
+}
+
+function buildFilters(){
+  const owners = [...new Set(ALL.map(c=>c.owner))].sort();
+  const tags = [...new Set(ALL.flatMap(c=>c.tags))].sort();
+  const el = document.getElementById("filters");
+  el.innerHTML =
+    `<span style="color:var(--muted)">Filter</span>` +
+    `<select id="ownerSel"><option value="">owner: all</option>` +
+      owners.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join("") + `</select>` +
+    tags.map(t=>`<span class="chip" data-tag="${esc(t)}">${esc(t)}</span>`).join("") +
+    `<button class="btn" id="clearF" style="font-size:12px;padding:4px 9px">Clear</button>`;
+
+  document.getElementById("ownerSel").value = fOwner;
+  document.getElementById("ownerSel").onchange = e=>{ fOwner=e.target.value; applyAndRender(); };
+  el.querySelectorAll(".chip").forEach(ch=>{
+    if(fTags.has(ch.dataset.tag)) ch.classList.add("on");
+    ch.onclick = ()=>{
+      const t=ch.dataset.tag;
+      if(fTags.has(t)){ fTags.delete(t); ch.classList.remove("on"); }
+      else { fTags.add(t); ch.classList.add("on"); }
+      applyAndRender();
+    };
+  });
+  document.getElementById("clearF").onclick = ()=>{ fOwner=""; fTags.clear(); buildFilters(); applyAndRender(); };
+}
+
+function showBanner(msg){
+  document.getElementById("banner-slot").innerHTML = msg ? `<div class="banner">${esc(msg)}</div>` : "";
+}
+
+function setData(cards, sample, note){
+  ALL = dedup(cards);
+  showBanner(sample
+    ? (note ? `Showing built-in sample data (couldn't load the Sheet: ${note}). Host index.html online, or check CONFIG.csvUrl and the Sheet's publish settings.`
+            : `Showing built-in sample data — set CONFIG.csvUrl at the top of index.html to connect your real Google Sheet.`)
+    : "");
+  buildFilters();
+  applyAndRender();
+}
+
+async function load(){
+  if(!CONFIG.csvUrl){ setData(SAMPLE_CARDS, true); return; }
+  try{
+    const res = await fetch(CONFIG.csvUrl, {redirect:"follow"});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const cards = csvToCards(await res.text());
+    if(!cards.length) throw new Error("no cards parsed");
+    setData(cards, false);
+  }catch(e){
+    setData(SAMPLE_CARDS, true, e.message);
+  }
+}
+
+document.getElementById("refresh").onclick = load;
+load();
+</script>
+</body>
+</html>

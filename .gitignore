@@ -1,0 +1,13 @@
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Local tooling / agent config (may contain absolute paths or local-only settings)
+.claude/
+*.local
+
+# Logs
+*.log
