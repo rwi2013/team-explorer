@@ -62,6 +62,8 @@ What the four statuses mean:
 | `sharing` | has something to show | "it's ready, come look" |
 
 Nothing else to do after editing — the next time anyone opens the board, they'll see the latest.
+(Heads-up: Google's "Publish to web" output is cached on Google's side, so an edit can take a
+few minutes to show up on the board, even after clicking Refresh.)
 
 ---
 
