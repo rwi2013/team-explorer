@@ -61,6 +61,8 @@
   .card .title{font-size:13.5px;font-weight:600;line-height:1.38}
   .card .summary{font-size:12px;margin-top:4px;line-height:1.4}
   .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:7px;margin:5px 5px 0 0;border:1px solid}
+  .stage{margin-left:auto;font-size:10.5px;letter-spacing:.03em;padding:1px 7px;border-radius:7px;
+    border:1px solid var(--border2);color:var(--hint);background:transparent}
   .banner{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--block-bd);
     border-radius:8px;padding:9px 13px;font-size:12.5px;color:var(--muted);margin:0 0 14px}
   footer{margin-top:22px;padding-top:12px;border-top:1px solid var(--border);
@@ -98,13 +100,13 @@ const CONFIG = {
 
 /* Built-in sample (matches data/cards.sample.csv) — only shown if csvUrl is empty or fails */
 const SAMPLE_CARDS = [
-  {id:"card-001", owner:"Alex",   title:"Rethink the onboarding flow",     status:"thinking", summary:"", tags:["ux"], updated:"2026-06-09"},
-  {id:"card-002", owner:"Sam",    title:"Evaluate a vector DB for search", status:"thinking", summary:"", tags:["search","research"], updated:"2026-06-08"},
-  {id:"card-003", owner:"Jordan", title:"Payment webhook retries",         status:"building", summary:"Idempotency keys done, testing edge cases", tags:["payments","backend"], updated:"2026-06-10"},
-  {id:"card-004", owner:"You",    title:"Team Explorer board",             status:"building", summary:"Google Sheet + read-only board view", tags:["tooling"], updated:"2026-06-11"},
-  {id:"card-005", owner:"Priya",  title:"Mobile dark-mode bug",            status:"blocked",  summary:"Waiting on design tokens — can anyone take a look?", tags:["mobile","ui"], updated:"2026-06-07"},
-  {id:"card-006", owner:"Alex",   title:"API rate-limit docs",             status:"sharing",  summary:"Draft ready, feedback welcome", tags:["docs"], updated:"2026-06-05"},
-  {id:"card-007", owner:"Sam",    title:"CSV import tool",                 status:"sharing",  summary:"Working end to end, try it", tags:["data"], updated:"2026-06-06"}
+  {id:"card-001", owner:"Alex",   title:"Rethink the onboarding flow",     status:"thinking", summary:"", tags:["ux"], updated:"2026-06-09", stage:""},
+  {id:"card-002", owner:"Sam",    title:"Evaluate a vector DB for search", status:"thinking", summary:"", tags:["search","research"], updated:"2026-06-08", stage:""},
+  {id:"card-003", owner:"Jordan", title:"Payment webhook retries",         status:"building", summary:"Idempotency keys done, testing edge cases", tags:["payments","backend"], updated:"2026-06-10", stage:"shaping"},
+  {id:"card-004", owner:"You",    title:"Team Explorer board",             status:"building", summary:"Google Sheet + read-only board view", tags:["tooling"], updated:"2026-06-11", stage:"exploring"},
+  {id:"card-005", owner:"Priya",  title:"Mobile dark-mode bug",            status:"blocked",  summary:"Waiting on design tokens — can anyone take a look?", tags:["mobile","ui"], updated:"2026-06-07", stage:"shaping"},
+  {id:"card-006", owner:"Alex",   title:"API rate-limit docs",             status:"sharing",  summary:"Draft ready, feedback welcome", tags:["docs"], updated:"2026-06-05", stage:"solid"},
+  {id:"card-007", owner:"Sam",    title:"CSV import tool",                 status:"sharing",  summary:"Working end to end, try it", tags:["data"], updated:"2026-06-06", stage:"solid"}
 ];
 
 const STATUS = [
@@ -114,6 +116,11 @@ const STATUS = [
   {key:"sharing",  label:"sharing",  v:"share"}
 ];
 const STATUS_KEYS = new Set(STATUS.map(s=>s.key));
+
+/* Optional maturity axis — ORTHOGONAL to status (a card can be `building` yet `exploring`).
+   Three non-ranked words; blank is normal. The pill is hidden on `thinking` cards so
+   exploration is never stamped "behind". No stats rollup, no filter — by design. */
+const STAGES = ["exploring", "shaping", "solid"];
 
 let ALL = [];                 // all cards, after dedup
 let fOwner = "";              // current owner filter
@@ -145,7 +152,7 @@ function csvToCards(text){
   const head = rows[0].map(h=>h.trim().toLowerCase());
   const idx = name => head.indexOf(name);
   const cI=idx("id"), oI=idx("owner"), tI=idx("title"), sI=idx("status"),
-        mI=idx("summary"), gI=idx("tags"), uI=idx("updated");
+        mI=idx("summary"), gI=idx("tags"), uI=idx("updated"), pI=idx("stage");
   return rows.slice(1).map(r=>({
     id:      cI>-1 ? (r[cI]||"").trim() : "",
     owner:  (oI>-1 ? r[oI] : "").trim(),
@@ -153,8 +160,10 @@ function csvToCards(text){
     status: (sI>-1 ? r[sI] : "").trim().toLowerCase(),
     summary:(mI>-1 ? r[mI] : "").trim(),
     tags:   (gI>-1 ? r[gI] : "").split(",").map(s=>s.trim()).filter(Boolean),
-    updated:(uI>-1 ? r[uI] : "").trim()
-  })).filter(c=>c.owner && c.title);
+    updated:(uI>-1 ? r[uI] : "").trim(),
+    stage:  (pI>-1 ? r[pI] : "").trim().toLowerCase()
+  })).filter(c=>c.owner && c.title
+            && !(c.owner.toLowerCase()==="owner" && c.title.toLowerCase()==="title")); // skip a duplicated header row
 }
 
 /* ---- Defensive dedup: keep only the newest-updated row per (owner,title) ---- */
@@ -213,10 +222,13 @@ function cardHtml(c, v){
   const initial = esc((c.owner||"·").trim().slice(0,1).toUpperCase());
   const tags = c.tags.map(t=>`<span class="tag" style="background:var(--${v}-bg);color:var(--${v}-sub);border-color:var(--${v}-sub)">${esc(t)}</span>`).join("");
   const summary = c.summary ? `<div class="summary" style="color:var(--${v}-sub)">${esc(c.summary)}</div>` : "";
+  const stage = (c.status!=="thinking" && STAGES.includes(c.stage))
+    ? `<span class="stage">${esc(c.stage)}</span>` : "";
   return `<div class="card" style="background:var(--${v}-bg);border-color:var(--${v}-bd)">
     <div class="meta">
       <span class="av" style="background:var(--${v}-fg);color:var(--${v}-bg)">${initial}</span>
       <span class="date" style="color:var(--${v}-sub)">${esc(c.updated)}</span>
+      ${stage}
     </div>
     <div class="title" style="color:var(--${v}-fg)">${esc(c.title)}</div>
     ${summary}${tags}
