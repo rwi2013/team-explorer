@@ -8,10 +8,10 @@ person does it) and **daily use** (every member).
 ## A. Setup (one-time)
 
 1. **Create** a Google Sheet, rename the first tab to `cards`.
-2. **Header row** — put these 7 columns in this order (lowercase):
+2. **Header row** — put these 8 columns in this order (lowercase). `stage` (the 8th) is optional:
 
-   | id | owner | title | status | summary | tags | updated |
-   |----|-------|-------|--------|---------|------|---------|
+   | id | owner | title | status | summary | tags | updated | stage |
+   |----|-------|-------|--------|---------|------|---------|-------|
 
 3. **Freeze the header**: menu "View → Freeze → 1 row".
 4. **Make `status` a dropdown** (prevents typos): select the whole `status` column → "Data →
@@ -19,6 +19,9 @@ person does it) and **daily use** (every member).
    `thinking`, `building`, `blocked`, `sharing`.
 5. **Set the `updated` column to date format**: select it → "Format → Number → Date", use the
    `2026-06-11` style consistently.
+5b. **(optional) Make `stage` a dropdown too**: same gesture as step 4, with three values —
+   `exploring`, `shaping`, `solid`. Leave **blank** when it doesn't apply (blank is normal and the
+   default). `stage` is a separate "how mature is this" axis from `status`; see section B.
 6. (optional) Import `data/cards.sample.csv` to start with a few rows: "File → Import → Upload →
    Replace current sheet".
 
@@ -60,6 +63,20 @@ What the four statuses mean:
 | `building` | actively working, has a direction | "don't reinvent this" |
 | `blocked` | stuck | "can someone take a look?" |
 | `sharing` | has something to show | "it's ready, come look" |
+
+**(Optional) `stage` — how settled the idea is**, a *different* axis from `status`. `status` is your
+stance right now (am I stuck? ready to show?); `stage` is how far the idea itself has matured:
+
+| stage | meaning |
+|---|---|
+| `exploring` | still open-ended, shape not fixed |
+| `shaping` | direction is forming, narrowing down |
+| `solid` | well-defined, settled |
+
+Leave it **blank** whenever it doesn't apply — that's the normal case, not a gap. You can be
+`building` (status) something that's still `exploring` (stage); the two don't move together. The board
+shows `stage` as a small grey tag, and deliberately **hides it on `thinking` cards** so early thinking
+is never made to look "behind".
 
 Nothing else to do after editing — the next time anyone opens the board, they'll see the latest.
 (Heads-up: Google's "Publish to web" output is cached on Google's side, so an edit can take a

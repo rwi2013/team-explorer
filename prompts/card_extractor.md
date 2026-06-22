@@ -32,7 +32,7 @@ From the notes, identify "the one thing each person is currently moving forward"
 suggested additions/changes to the board.
 
 Card fields and the four statuses:
-- Fields: owner (who), title (one line, <= 10 words), status, summary (<= 2 sentences, may be empty), tags (concept tags, may be empty).
+- Fields: owner (who), title (one line, <= 10 words), status, summary (<= 2 sentences, may be empty), tags (concept tags, may be empty), stage (optional maturity: `exploring` / `shaping` / `solid`).
 - status must be one of:
   - `thinking` (mulling it over, not committing to deliver)
   - `building` (actively working, has a direction)
@@ -45,10 +45,11 @@ Rules:
 3. When status is unclear, judge from the nearest signal in the notes: "stuck on / waiting for X / needs help" -> blocked; "done / ready to look at / shipped" -> sharing; "thinking about / not decided / still discussing" -> thinking; "working on / building / in progress" -> building.
 4. **Do not invent** people or things that aren't in the notes; if information is thin, suggest less rather than padding.
 5. Use the names as they appear in the notes; keep a speaker's self-reference ("I"/"me") as `Me`, for the user to replace when filling the Sheet.
+6. `stage` is OPTIONAL and ORTHOGONAL to status (don't derive one from the other). Only suggest a stage when the notes clearly imply how settled the idea is; otherwise leave it BLANK. Never keyword-force a stage onto org / people / process work — leave those blank.
 
-Output format: first a line `## Suggestions (confirm before adding to the Sheet)`, then one line each, of the form:
-- `NEW | owner | title | status | summary | tags`
-- `UPDATE | owner | title | old status -> new status | summary (what changed) | tags`
+Output format: first a line `## Suggestions (confirm before adding to the Sheet)`, then one line each, of the form (the trailing `stage` may be blank):
+- `NEW | owner | title | status | summary | tags | stage`
+- `UPDATE | owner | title | old status -> new status | summary (what changed) | tags | stage`
 
 Finally append one line `## Open questions` (may be empty): list anything you're unsure about and that needs a human call.
 
@@ -64,9 +65,9 @@ Finally append one line `## Open questions` (may be empty): list anything you're
 **Expected output:**
 
 ## Suggestions (confirm before adding to the Sheet)
-- `UPDATE | Jordan | Payment webhook retries | building -> blocked | Waiting on Priya's review of the idempotency edge cases | payments`
-- `NEW | Alex | Rethink the onboarding flow | thinking | Started sketching | ux`
-- `NEW | Team | Release-notes format | thinking | Still being decided | process`
+- `UPDATE | Jordan | Payment webhook retries | building -> blocked | Waiting on Priya's review of the idempotency edge cases | payments | shaping`
+- `NEW | Alex | Rethink the onboarding flow | thinking | Started sketching | ux | `
+- `NEW | Team | Release-notes format | thinking | Still being decided | process | `
 
 ## Open questions
 - "Release-notes format" owner is set to "Team"; if a specific owner is needed, fill it in by hand.
