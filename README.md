@@ -9,7 +9,8 @@ boards assume away. One glance, five minutes before a meeting.
 
 Each **exploration card** is one thing one person is moving forward, in one of four states:
 
-`thinking` → `building` → `blocked` → `sharing`
+`thinking` → `building` → `sharing` — plus `blocked`, a "stuck, need help" flag that can
+happen at any point along the way (and usually goes back to `building` once unstuck).
 
 ## How it works
 

@@ -33,6 +33,7 @@
   .btn{font:inherit;font-size:13px;color:var(--text);background:var(--surface);
     border:1px solid var(--border2);border-radius:8px;padding:5px 11px;cursor:pointer}
   .btn:hover{border-color:var(--text)}
+  .btn:disabled{opacity:.55;cursor:default}
   #stats{display:flex;flex-wrap:wrap;align-items:center;gap:14px;background:var(--surface);
     border:1px solid var(--border);border-radius:10px;padding:11px 15px;font-size:13px;margin:14px 0}
   #stats .total{font-weight:600;font-size:14px}
@@ -41,16 +42,18 @@
   #filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin-bottom:16px}
   #filters select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;
     border:1px solid var(--border2);background:var(--surface);color:var(--text)}
-  .chip{font-size:12px;padding:4px 11px;border-radius:8px;border:1px solid var(--border);
+  .chip{font:inherit;font-size:12px;padding:4px 11px;border-radius:8px;border:1px solid var(--border);
     background:var(--surface);color:var(--muted);cursor:pointer}
+  .chip:hover{border-color:var(--border2);color:var(--text)}
   .chip.on{border-color:var(--text);color:var(--text);font-weight:500}
+  button:focus-visible,select:focus-visible{outline:2px solid var(--text);outline-offset:2px}
   #board{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;align-items:start}
   .col-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
   .col-name{font-size:12px;font-weight:600;padding:3px 10px;border-radius:8px}
   .col-count{font-size:12px;color:var(--hint)}
   .cards{display:flex;flex-direction:column;gap:9px;min-height:36px}
   .empty{font-size:12px;color:var(--hint);padding:8px 2px}
-  .card{border-radius:9px;padding:10px 11px}
+  .card{border-radius:9px;padding:10px 11px;border-left:3px solid;box-shadow:0 1px 2px rgba(0,0,0,.05)}
   .card .meta{display:flex;align-items:center;gap:7px;margin-bottom:5px}
   .av{width:21px;height:21px;border-radius:50%;display:inline-flex;align-items:center;
     justify-content:center;font-size:11px;font-weight:600}
@@ -110,6 +113,7 @@ const STATUS = [
   {key:"blocked",  label:"blocked",  v:"block"},
   {key:"sharing",  label:"sharing",  v:"share"}
 ];
+const STATUS_KEYS = new Set(STATUS.map(s=>s.key));
 
 let ALL = [];                 // all cards, after dedup
 let fOwner = "";              // current owner filter
@@ -157,7 +161,7 @@ function csvToCards(text){
 function dedup(cards){
   const m = new Map();
   for(const c of cards){
-    const k = c.owner+"||"+c.title;
+    const k = c.owner+"\u0000"+c.title;
     const prev = m.get(k);
     if(!prev || (c.updated||"") >= (prev.updated||"")) m.set(k, c);
   }
@@ -169,6 +173,7 @@ function esc(s){ return (s||"").replace(/[&<>"]/g, ch=>({"&":"&amp;","<":"&lt;",
 /* ---- Render ---- */
 function applyAndRender(){
   const cards = ALL.filter(c=>{
+    if(!STATUS_KEYS.has(c.status)) return false;  // surfaced via banner in setData, not silently dropped
     if(fOwner && c.owner!==fOwner) return false;
     if(fTags.size && !c.tags.some(t=>fTags.has(t))) return false;
     return true;
@@ -190,7 +195,8 @@ function applyAndRender(){
   // Board
   const board = document.getElementById("board");
   board.innerHTML = STATUS.map(s=>{
-    const list = cards.filter(c=>c.status===s.key);
+    const list = cards.filter(c=>c.status===s.key)
+      .sort((a,b)=>(b.updated||"").localeCompare(a.updated||""));
     const cardsHtml = list.length ? list.map(c=>cardHtml(c,s.v)).join("")
       : `<div class="empty">—</div>`;
     return `<div>
@@ -207,7 +213,7 @@ function cardHtml(c, v){
   const initial = esc((c.owner||"·").trim().slice(0,1).toUpperCase());
   const tags = c.tags.map(t=>`<span class="tag" style="background:var(--${v}-bg);color:var(--${v}-sub);border-color:var(--${v}-sub)">${esc(t)}</span>`).join("");
   const summary = c.summary ? `<div class="summary" style="color:var(--${v}-sub)">${esc(c.summary)}</div>` : "";
-  return `<div class="card" style="background:var(--${v}-bg)">
+  return `<div class="card" style="background:var(--${v}-bg);border-color:var(--${v}-bd)">
     <div class="meta">
       <span class="av" style="background:var(--${v}-fg);color:var(--${v}-bg)">${initial}</span>
       <span class="date" style="color:var(--${v}-sub)">${esc(c.updated)}</span>
@@ -218,14 +224,14 @@ function cardHtml(c, v){
 }
 
 function buildFilters(){
-  const owners = [...new Set(ALL.map(c=>c.owner))].sort();
-  const tags = [...new Set(ALL.flatMap(c=>c.tags))].sort();
+  const owners = [...new Set(ALL.map(c=>c.owner))].sort((a,b)=>a.localeCompare(b));
+  const tags = [...new Set(ALL.flatMap(c=>c.tags))].sort((a,b)=>a.localeCompare(b));
   const el = document.getElementById("filters");
   el.innerHTML =
     `<span style="color:var(--muted)">Filter</span>` +
     `<select id="ownerSel"><option value="">owner: all</option>` +
       owners.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join("") + `</select>` +
-    tags.map(t=>`<span class="chip" data-tag="${esc(t)}">${esc(t)}</span>`).join("") +
+    tags.map(t=>`<button class="chip" data-tag="${esc(t)}">${esc(t)}</button>`).join("") +
     `<button class="btn" id="clearF" style="font-size:12px;padding:4px 9px">Clear</button>`;
 
   document.getElementById("ownerSel").value = fOwner;
@@ -242,30 +248,51 @@ function buildFilters(){
   document.getElementById("clearF").onclick = ()=>{ fOwner=""; fTags.clear(); buildFilters(); applyAndRender(); };
 }
 
-function showBanner(msg){
-  document.getElementById("banner-slot").innerHTML = msg ? `<div class="banner">${esc(msg)}</div>` : "";
+function showBanner(msgs){
+  document.getElementById("banner-slot").innerHTML =
+    (msgs||[]).map(m=>`<div class="banner">${esc(m)}</div>`).join("");
 }
 
 function setData(cards, sample, note){
   ALL = dedup(cards);
-  showBanner(sample
-    ? (note ? `Showing built-in sample data (couldn't load the Sheet: ${note}). Host index.html online, or check CONFIG.csvUrl and the Sheet's publish settings.`
-            : `Showing built-in sample data — set CONFIG.csvUrl at the top of index.html to connect your real Google Sheet.`)
-    : "");
+
+  // Drop filters that no longer match anything (e.g. a row was removed before a refresh),
+  // otherwise the board looks empty while the controls claim nothing is filtered.
+  const owners = new Set(ALL.map(c=>c.owner));
+  if(fOwner && !owners.has(fOwner)) fOwner = "";
+  const tagSet = new Set(ALL.flatMap(c=>c.tags));
+  fTags = new Set([...fTags].filter(t=>tagSet.has(t)));
+
+  const msgs = [];
+  if(sample) msgs.push(note
+    ? `Showing built-in sample data (couldn't load the Sheet: ${note}). Host index.html online, or check CONFIG.csvUrl and the Sheet's publish settings.`
+    : `Showing built-in sample data — set CONFIG.csvUrl at the top of index.html to connect your real Google Sheet.`);
+  const bad = ALL.filter(c=>!STATUS_KEYS.has(c.status));
+  if(bad.length){
+    const names = bad.slice(0,3).map(c=>`${c.owner}: ${c.title}`).join("; ");
+    msgs.push(`${bad.length} row${bad.length===1?" is":"s are"} hidden — status must be one of thinking / building / blocked / sharing (${names}${bad.length>3?"; …":""}). Fix the status cell in the Sheet.`);
+  }
+  showBanner(msgs);
   buildFilters();
   applyAndRender();
 }
 
 async function load(){
-  if(!CONFIG.csvUrl){ setData(SAMPLE_CARDS, true); return; }
+  const btn = document.getElementById("refresh");
+  btn.disabled = true;
   try{
-    const res = await fetch(CONFIG.csvUrl, {redirect:"follow"});
-    if(!res.ok) throw new Error("HTTP "+res.status);
-    const cards = csvToCards(await res.text());
-    if(!cards.length) throw new Error("no cards parsed");
-    setData(cards, false);
-  }catch(e){
-    setData(SAMPLE_CARDS, true, e.message);
+    if(!CONFIG.csvUrl){ setData(SAMPLE_CARDS, true); return; }
+    try{
+      const res = await fetch(CONFIG.csvUrl, {redirect:"follow", cache:"no-store"});
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const cards = csvToCards(await res.text());
+      if(!cards.length) throw new Error("no cards parsed");
+      setData(cards, false);
+    }catch(e){
+      setData(SAMPLE_CARDS, true, e.message);
+    }
+  }finally{
+    btn.disabled = false;
   }
 }
 
